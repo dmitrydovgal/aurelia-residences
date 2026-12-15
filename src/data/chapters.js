@@ -1,3 +1,4 @@
+const B = import.meta.env.BASE_URL; // '/' locally, '/<repo>/' on GitHub Pages
 export const BRAND = { name: 'AURELIA', sub: 'RESIDENCES', tagline: 'THE ART OF LIVING' };
 
 // Editorial copy (headline + description) is proposed text — edit it here.
@@ -10,7 +11,7 @@ export const BRAND = { name: 'AURELIA', sub: 'RESIDENCES', tagline: 'THE ART OF 
 export const FILM = {
   fps: 24,
   frames: [241, 288, 281, 110],
-  src: { desktop: '/videos/film.mp4', mobile: '/videos/film-720.mp4' },
+  src: { desktop: B + 'videos/film.mp4', mobile: B + 'videos/film-720.mp4' },
   focus: { desktop: '50% 50%', mobile: '44% 50%' },
   // scroll length of each chapter (vh); the last chapter's film ends at 80 % of it, the rest is the closing veil
   sections: [170, 190, 190, 170],
@@ -26,7 +27,7 @@ export const CHAPTERS = [
     index: '01',
     title: 'THE ARRIVAL',
     original: 'presets/1.mp4', // clouds → tower reveal over the city
-    poster: '/posters/01.jpg',
+    poster: B + 'posters/01.jpg',
   },
   {
     id: 'architecture',
@@ -37,7 +38,7 @@ export const CHAPTERS = [
     index: '02',
     title: 'THE ARCHITECTURE',
     original: 'presets/2.mp4', // lateral move along the curved façade
-    poster: '/posters/02.jpg',
+    poster: B + 'posters/02.jpg',
   },
   {
     id: 'garden',
@@ -48,7 +49,7 @@ export const CHAPTERS = [
     index: '03',
     title: 'THE GARDEN',
     original: 'presets/3.mp4', // through the arch into the inner courtyard
-    poster: '/posters/03.jpg',
+    poster: B + 'posters/03.jpg',
   },
   {
     id: 'interior',
@@ -59,7 +60,7 @@ export const CHAPTERS = [
     index: '04',
     title: 'THE INTERIOR',
     original: 'presets/4.mp4', // dolly into the living space
-    poster: '/posters/04.jpg',
+    poster: B + 'posters/04.jpg',
   },
 ];
 
