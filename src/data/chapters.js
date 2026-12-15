@@ -22,7 +22,7 @@ export const CHAPTERS = [
     id: 'arrival',
     headline: 'A NEW PERSPECTIVE ON LIVING',
     description: 'An architectural landmark rising above the rhythm of the city.',
-    align: 'bl', // text position: bl | br | tl — chosen to keep architecture clear
+    align: 'c', // text position: c | bl | br | tl
     cue: 'SCROLL TO EXPLORE',
     index: '01',
     title: 'THE ARRIVAL',

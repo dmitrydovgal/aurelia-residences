@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { CHAPTERS, FILM } from '../data/chapters.js';
 import { isCompact, prefersReducedMotion } from '../util.js';
+import { cloudTexture } from './clouds.js';
 
 /*
  * SCROLL MODEL — the page scroll position is the playhead of ONE continuous video (no cuts, layers or dissolves).
@@ -85,6 +86,14 @@ export default function Film({ onEnd }) {
     const v0 = vid.current;
     v0.src = FILM.src[isCompact() ? 'mobile' : 'desktop']; v0.load();
 
+    // drifting cloud layers (hero): textures are generated once, the motion is pure CSS
+    const sky = root.current.querySelector('.sky');
+    [
+      { seed: 11, scale: 3, cover: 0.4, tint: [255, 238, 228], shade: [205, 172, 176] },
+      { seed: 29, scale: 4, cover: 0.42, tint: [255, 244, 236], shade: [214, 182, 184] },
+      { seed: 53, scale: 2, cover: 0.45, tint: [255, 236, 224], shade: [188, 158, 166] },
+    ].forEach((o, i) => sky.style.setProperty('--cloud-' + i, 'url(' + cloudTexture(o) + ')'));
+
     measure();
     // text lines: fade/slide in, hold, fade/slide out — all as a function of scroll
     const textFrame = (i) => {
@@ -95,10 +104,10 @@ export default function Film({ onEnd }) {
         const el = art.children[k];
         const d = k * 0.035 * H;
         const e = i === 0 ? 1 : smooth((y - (T + 0.02 * H + d)) / (0.2 * H));
-        const xStart = (i === LAST ? 0.46 : 0.66) * H + d * 0.5;
-        const x = smooth((y - (T + xStart)) / (0.2 * H));
+        const xStart = (i === 0 ? 0.03 : i === LAST ? 0.46 : 0.66) * H + d * 0.5;
+        const x = smooth((y - (T + xStart)) / ((i === 0 ? 0.16 : 0.2) * H));
         const a = e * (1 - x) * (i === 0 ? S.intro : 1);
-        const ty = (1 - e) * 36 - x * 28 + (i === 0 ? (1 - S.intro) * 24 : 0);
+        const ty = (1 - e) * 36 - x * (i === 0 ? 44 : 28) + (i === 0 ? (1 - S.intro) * 24 : 0);
         el.style.opacity = a.toFixed(3);
         el.style.transform = `translate3d(0,${ty.toFixed(1)}px,0)`;
         if (k === 0) el.style.setProperty('--e', a.toFixed(3));
@@ -122,6 +131,8 @@ export default function Film({ onEnd }) {
 
       const ys = S.ys, { T, Hs } = S;
       seek(false);
+      const fly = clamp01(ys / (0.62 * Hs[0]));
+      if (S.fly !== fly) { S.fly = fly; root.current.style.setProperty('--fly', fly.toFixed(4)); sky.classList.toggle('is-gone', fly >= 1); }
       for (let i = 0; i <= LAST; i++) textFrame(i);
 
       // chapter indicator
@@ -170,6 +181,9 @@ export default function Film({ onEnd }) {
           style={{ backgroundImage: `url(${CHAPTERS[still ? idx : 0].poster})`, '--focus': compact ? FILM.focus.mobile : FILM.focus.desktop }}>
           <video ref={vid} className="film__video" poster={CHAPTERS[0].poster} muted playsInline preload="auto"
             disablePictureInPicture aria-hidden="true" tabIndex={-1} onError={() => setStill(true)} onLoadedData={() => S.onVideoReady?.()} />
+        </div>
+        <div className="sky" aria-hidden="true">
+          {[0, 1, 2].map((i) => (<div key={i} className={'sky__layer sky__layer--' + i}><div className="sky__drift" /></div>))}
         </div>
         <div className="film__shade" aria-hidden="true" />
 
