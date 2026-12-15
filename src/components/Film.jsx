@@ -60,7 +60,7 @@ export default function Film({ onEnd }) {
   const endRef = useRef(onEnd); endRef.current = onEnd;
 
   const S = useRef({
-    ys: 0, quiet: 0, t: 0, intro: 0, ended: false, idx: 0, lastT: -1, ready: false, T: [], Hs: [],
+    ys: 0, auto: 0, quiet: 0, t: 0, intro: 0, ended: false, idx: 0, lastT: -1, ready: false, T: [], Hs: [],
   }).current;
 
   useEffect(() => {
@@ -124,7 +124,7 @@ export default function Film({ onEnd }) {
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - S.t) / 1000 || 0.016); S.t = now;
-      const y = window.scrollY;
+      const y = window.scrollY + S.auto; // S.auto: fractional drift offset while the page drifts on its own
       const prev = S.ys;
       S.ys = reduced || S.snap ? y : S.ys + (y - S.ys) * (1 - Math.exp(-dt * 7));
       S.snap = false;
@@ -174,30 +174,39 @@ export default function Film({ onEnd }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // "Living site": a very slow automatic drift right after load. The very first thing the visitor does
-  // (wheel, touch, key, scrollbar drag, any scroll we did not make) hands the scroll over to them for good.
+  // "Living site": a very slow automatic drift right after load. It moves a fractional virtual offset (S.auto)
+  // instead of the real scroll position, so it is perfectly smooth (the page itself can only move in whole pixels).
+  // The first thing the visitor does (wheel, touch, key, scrollbar drag, any scroll we did not make) hands over
+  // for good: the real scroll position is set to where the drift had got to, and their input continues from there.
   useEffect(() => {
     if (prefersReducedMotion() || window.scrollY > 4) return undefined;
-    let raf = 0, timer = 0, pos = window.scrollY, last = 0, on = true;
-    const stop = () => {
+    let raf = 0, timer = 0, last = 0, on = true;
+    const handOver = () => {
       if (!on) return;
       on = false; cancelAnimationFrame(raf); clearTimeout(timer);
       ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => window.removeEventListener(e, stop));
+      window.removeEventListener('scroll', moved);
     };
+    function stop() {
+      const a = S.auto; S.auto = 0;
+      handOver();
+      if (a > 0) { window.scrollTo(0, Math.round(a)); S.quiet = 0; }
+    }
+    function moved() { if (window.scrollY > 1) { S.auto = 0; handOver(); } } // someone else moved the page
     const step = (now) => {
       if (!on) return;
-      const dt = Math.min(0.5, (now - last) / 1000 || 0); last = now;
-      const limit = (secs.current[0]?.offsetHeight || 0) * AUTO_LIMIT;
-      if (document.hidden || document.documentElement.classList.contains('is-locked')) { raf = requestAnimationFrame(step); return; }
-      if (Math.abs(window.scrollY - Math.round(pos)) > 3) { stop(); return; } // someone else moved the page
-      pos += AUTO_SPEED * dt;
-      if (pos >= limit) { stop(); return; }
-      window.scrollTo(0, Math.round(pos));
+      const dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
       raf = requestAnimationFrame(step);
+      if (document.hidden || document.documentElement.classList.contains('is-locked')) return;
+      const limit = (secs.current[0]?.offsetHeight || 0) * AUTO_LIMIT;
+      S.auto = Math.min(limit, S.auto + AUTO_SPEED * dt);
+      S.quiet = 0;
+      if (S.auto >= limit) stop();
     };
     ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    window.addEventListener('scroll', moved, { passive: true });
     timer = setTimeout(() => { last = performance.now(); raf = requestAnimationFrame(step); }, AUTO_DELAY);
-    return stop;
+    return handOver;
   }, []);
 
   const jump = (i) => window.scrollTo({ top: secs.current[i].offsetTop, behavior: motionBehavior() });
