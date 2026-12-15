@@ -24,26 +24,32 @@ function periodicNoise(w, h, gx, gy, rand) {
 }
 
 /** @returns data-URL of a horizontally tileable cloud strip */
-export function cloudTexture({ seed = 1, w = 768, h = 256, scale = 3, cover = 0.5, tint = [255, 240, 232], shade = [196, 168, 170] }) {
+export function cloudTexture({ seed = 1, w = 1280, h = 320, scale = 2, aspect = 3.6, cover = 0.5, gain = 2.4, tint = [255, 246, 238], mid = [236, 212, 208], shade = [140, 118, 142] }) {
   const rand = rng(seed);
   const field = new Float32Array(w * h);
   let amp = 1, total = 0;
-  for (let o = 0; o < 5; o++) {
-    const n = periodicNoise(w, h, scale * 2 ** o, Math.max(2, Math.round(scale * 0.5 * 2 ** o)), rand);
+  for (let o = 0; o < 4; o++) {
+    const gy = Math.max(2, Math.round(scale * 2 ** o)); // cells are ~round once the strip is stretched over the viewport
+    const n = periodicNoise(w, h, Math.round(gy * aspect), gy, rand);
     for (let i = 0; i < field.length; i++) field[i] += n[i] * amp;
-    total += amp; amp *= 0.52;
+    total += amp; amp *= 0.5;
   }
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   const img = ctx.createImageData(w, h);
+  const at = (x, y) => field[Math.min(h - 1, Math.max(0, y)) * w + ((x + w) % w)] / total;
   for (let y = 0; y < h; y++) {
     const edge = Math.sin((y / h) * Math.PI); // soft top/bottom so strips blend into the sky
     for (let x = 0; x < w; x++) {
-      const v = field[y * w + x] / total;
-      const a = fade(clamp01((v - (1 - cover) * 0.78) / 0.2)) * edge;
-      const k = clamp01((v - 0.35) / 0.4);
+      const v = at(x, y);
+      const a = fade(clamp01((v - (1 - cover) * 0.78) / 0.16)) * Math.pow(edge, 0.7);
+      // lighting: the density is a height-field lit from the upper left -> bright puffy tops, mauve shaded undersides
+      const hx = at(x + 12, y) - at(x - 12, y), hy = at(x, y + 12) - at(x, y - 12);
+      let lam = 0.5 + gain * (0.5 * hx + 0.7 * hy) * 1.6 + (v - 0.5) * 0.9 - (y / h - 0.5) * 0.35;
+      lam = clamp01(lam);
       const i = (y * w + x) * 4;
-      img.data[i] = lerp(shade[0], tint[0], k); img.data[i + 1] = lerp(shade[1], tint[1], k); img.data[i + 2] = lerp(shade[2], tint[2], k);
+      const t = lam < 0.5 ? lam * 2 : (lam - 0.5) * 2, lo = lam < 0.5 ? shade : mid, hi = lam < 0.5 ? mid : tint;
+      img.data[i] = lerp(lo[0], hi[0], t); img.data[i + 1] = lerp(lo[1], hi[1], t); img.data[i + 2] = lerp(lo[2], hi[2], t);
       img.data[i + 3] = Math.round(a * 255);
     }
   }

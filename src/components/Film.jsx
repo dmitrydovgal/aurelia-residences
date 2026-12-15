@@ -89,9 +89,11 @@ export default function Film({ onEnd }) {
     // drifting cloud layers (hero): textures are generated once, the motion is pure CSS
     const sky = root.current.querySelector('.sky');
     [
-      { seed: 11, scale: 3, cover: 0.7, tint: [255, 238, 228], shade: [205, 172, 176] },
-      { seed: 29, scale: 4, cover: 0.72, tint: [255, 244, 236], shade: [214, 182, 184] },
-      { seed: 53, scale: 2, cover: 0.74, tint: [255, 236, 224], shade: [188, 158, 166] },
+      { seed: 11, scale: 1.5, cover: 0.5, gain: 1.6 },
+      { seed: 29, scale: 2, cover: 0.52, gain: 1.8 },
+      { seed: 53, scale: 1.2, cover: 0.54, gain: 2 },
+      { seed: 71, scale: 2, cover: 0.46, gain: 2.4 },
+      { seed: 97, scale: 2.5, cover: 0.5, gain: 2.4 },
     ].forEach((o, i) => sky.style.setProperty('--cloud-' + i, 'url(' + cloudTexture(o) + ')'));
 
     measure();
@@ -183,7 +185,7 @@ export default function Film({ onEnd }) {
             disablePictureInPicture aria-hidden="true" tabIndex={-1} onError={() => setStill(true)} onLoadedData={() => S.onVideoReady?.()} />
         </div>
         <div className="sky" aria-hidden="true">
-          {[0, 1, 2].map((i) => (<div key={i} className={'sky__layer sky__layer--' + i}><div className="sky__drift" /></div>))}
+          {[0, 1, 2, 3, 4].map((i) => (<div key={i} className={'sky__layer sky__layer--' + i}><div className="sky__drift" /></div>))}
         </div>
         <div className="film__shade" aria-hidden="true" />
 
