@@ -89,9 +89,9 @@ export default function Film({ onEnd }) {
     // drifting cloud layers (hero): textures are generated once, the motion is pure CSS
     const sky = root.current.querySelector('.sky');
     [
-      { seed: 11, scale: 3, cover: 0.4, tint: [255, 238, 228], shade: [205, 172, 176] },
-      { seed: 29, scale: 4, cover: 0.42, tint: [255, 244, 236], shade: [214, 182, 184] },
-      { seed: 53, scale: 2, cover: 0.45, tint: [255, 236, 224], shade: [188, 158, 166] },
+      { seed: 11, scale: 3, cover: 0.7, tint: [255, 238, 228], shade: [205, 172, 176] },
+      { seed: 29, scale: 4, cover: 0.72, tint: [255, 244, 236], shade: [214, 182, 184] },
+      { seed: 53, scale: 2, cover: 0.74, tint: [255, 236, 224], shade: [188, 158, 166] },
     ].forEach((o, i) => sky.style.setProperty('--cloud-' + i, 'url(' + cloudTexture(o) + ')'));
 
     measure();
