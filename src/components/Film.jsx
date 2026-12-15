@@ -21,8 +21,7 @@ export const chapterAnchor = (i) => `chapter-${i}`;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 const LAST = CHAPTERS.length - 1;
-const AUTO_DELAY = 3000;    // ms after load before the page starts drifting on its own
-const AUTO_SPEED = 11;      // px per second: slow enough to feel alive, not like a slideshow
+const AUTO_RATE = 0.4;      // playback speed of the film during the opening drift (slow motion, but real frames at a steady rate)
 const AUTO_LIMIT = 0.3;     // x H of the first chapter: it only carries the visitor into the clouds, never through the whole site
 const FRAME_AT = FILM.frames.reduce((a, n) => (a.push(a[a.length - 1] + n), a), [0]); // chapter start frames + total
 
@@ -80,11 +79,12 @@ export default function Film({ onEnd }) {
     };
     const seek = (force) => {
       const v = vid.current;
-      if (!v || !S.ready || !(v.duration > 0)) return;
+      if (!v || !S.ready || !(v.duration > 0) || S.playing) return;
       const t = Math.min(timeAt(S.ys), v.duration - 0.02);
       if (!force && (Math.abs(t - S.lastT) < 0.5 / FILM.fps || v.seeking)) return;
       S.lastT = t; v.currentTime = t;
     };
+    S.timeAt = timeAt;
     S.onVideoReady = () => { S.ready = true; seek(true); };
     const v0 = vid.current;
     v0.src = FILM.src[isCompact() ? 'mobile' : 'desktop']; v0.load();
@@ -174,18 +174,25 @@ export default function Film({ onEnd }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // "Living site": a very slow automatic drift right after load. It moves a fractional virtual offset (S.auto)
-  // instead of the real scroll position, so it is perfectly smooth (the page itself can only move in whole pixels).
-  // The first thing the visitor does (wheel, touch, key, scrollbar drag, any scroll we did not make) hands over
-  // for good: the real scroll position is set to where the drift had got to, and their input continues from there.
+  // "Living site": right after load the film plays on its own in slow motion and carries the page into the clouds.
+  // A scrubbed video can only move a frame every ~0.5 s at such a slow scroll speed (it looks like it stutters), so for this
+  // opening the video really plays (steady frames) and the scene (text, clouds) follows its clock via S.auto.
+  // The first thing the visitor does (wheel, touch, key, scrollbar drag, any scroll we did not make) hands over for good:
+  // the real scroll position is set to where the drift had got to and their input continues from there.
   useEffect(() => {
     if (prefersReducedMotion() || window.scrollY > 4) return undefined;
-    let raf = 0, timer = 0, last = 0, on = true;
+    const v = vid.current;
+    let raf = 0, last = 0, on = true;
+    const H0 = () => secs.current[0]?.offsetHeight || 1;
+    const fps = FILM.fps, n0 = FILM.frames[0] - 1;
+    const yFromTime = (t) => clamp01((t * fps - 0.5) / n0) * H0();
+    const pxPerSec = () => AUTO_RATE * (fps / n0) * H0(); // scroll-equivalent speed of the slow-motion playback
     const handOver = () => {
       if (!on) return;
-      on = false; cancelAnimationFrame(raf); clearTimeout(timer);
+      on = false; cancelAnimationFrame(raf);
       ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => window.removeEventListener(e, stop));
       window.removeEventListener('scroll', moved);
+      if (S.playing) { v.pause(); S.playing = false; v.playbackRate = 1; S.lastT = -1; }
     };
     function stop() {
       const a = S.auto; S.auto = 0;
@@ -198,14 +205,23 @@ export default function Film({ onEnd }) {
       const dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
       raf = requestAnimationFrame(step);
       if (document.hidden || document.documentElement.classList.contains('is-locked')) return;
-      const limit = (secs.current[0]?.offsetHeight || 0) * AUTO_LIMIT;
-      S.auto = Math.min(limit, S.auto + AUTO_SPEED * dt);
+      const limit = H0() * AUTO_LIMIT;
+      if (S.playing) S.auto = yFromTime(v.currentTime);
+      else {
+        S.auto += pxPerSec() * dt; // keeps moving while the video is still loading, then the video takes over from here
+        if (S.ready && !S.noPlay) {
+          v.playbackRate = AUTO_RATE; v.currentTime = S.timeAt(S.auto);
+          S.playing = true;
+          v.play().catch(() => { S.playing = false; S.noPlay = true; });
+        }
+      }
+      S.auto = Math.min(limit, S.auto);
       S.quiet = 0;
       if (S.auto >= limit) stop();
     };
     ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, stop, { passive: true }));
     window.addEventListener('scroll', moved, { passive: true });
-    timer = setTimeout(() => { last = performance.now(); raf = requestAnimationFrame(step); }, AUTO_DELAY);
+    last = performance.now(); raf = requestAnimationFrame(step);
     return handOver;
   }, []);
 
