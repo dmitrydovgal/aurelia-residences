@@ -21,8 +21,8 @@ export const chapterAnchor = (i) => `chapter-${i}`;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 const LAST = CHAPTERS.length - 1;
-const AUTO_RATE = 0.4;      // playback speed of the film during the opening drift (slow motion, but real frames at a steady rate)
-const AUTO_LIMIT = 0.3;     // x H of the first chapter: it only carries the visitor into the clouds, never through the whole site
+const AUTO_RATE = 1;        // playback speed of the film during the opening drift (1 = every one of the 24 frames/s, the smoothest the video can be)
+const AUTO_LIMIT = 0.5;     // x H of the first chapter: it carries the visitor into the clouds, never through the whole site
 const FRAME_AT = FILM.frames.reduce((a, n) => (a.push(a[a.length - 1] + n), a), [0]); // chapter start frames + total
 
 const snap = () => window.dispatchEvent(new Event('film:snap'));
@@ -107,8 +107,8 @@ export default function Film({ onEnd }) {
         const el = art.children[k];
         const d = k * 0.035 * H;
         const e = i === 0 ? 1 : smooth((y - (T + 0.02 * H + d)) / (0.2 * H));
-        const xStart = (i === 0 ? 0.03 : i === LAST ? 0.46 : 0.66) * H + d * 0.5;
-        const x = smooth((y - (T + xStart)) / ((i === 0 ? 0.16 : 0.2) * H));
+        const xStart = (i === 0 ? 0.2 : i === LAST ? 0.46 : 0.66) * H + d * 0.5;
+        const x = smooth((y - (T + xStart)) / ((i === 0 ? 0.2 : 0.2) * H));
         const a = e * (1 - x) * (i === 0 ? S.intro : 1);
         const ty = (1 - e) * 36 - x * (i === 0 ? 44 : 28) + (i === 0 ? (1 - S.intro) * 24 : 0);
         el.style.opacity = a.toFixed(3);
@@ -206,7 +206,10 @@ export default function Film({ onEnd }) {
       raf = requestAnimationFrame(step);
       if (document.hidden || document.documentElement.classList.contains('is-locked')) return;
       const limit = H0() * AUTO_LIMIT;
-      if (S.playing) S.auto = yFromTime(v.currentTime);
+      if (S.playing) { // a smooth clock, gently corrected by the video (whose own time only ticks 24 times a second)
+        S.auto += pxPerSec() * dt;
+        S.auto += (yFromTime(v.currentTime) - S.auto) * Math.min(1, dt * 6);
+      }
       else {
         S.auto += pxPerSec() * dt; // keeps moving while the video is still loading, then the video takes over from here
         if (S.ready && !S.noPlay) {
