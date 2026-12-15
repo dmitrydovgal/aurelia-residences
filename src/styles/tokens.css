@@ -1,0 +1,39 @@
+/* AURELIA design tokens. JS-side breakpoints live in src/tokens.js (CSS vars can't be used in media queries):
+   compact ≤ 820px · explorer-compact ≤ 760px */
+:root {
+  /* colour */
+  --ink: #12100e;
+  --ink-2: #1b1815;
+  --charcoal: #252a26;
+  --ivory: #e9e3d8;
+  --ivory-dim: rgba(233, 227, 216, 0.66);
+  --ivory-faint: rgba(233, 227, 216, 0.14);
+  --sand: #c9b99f;
+  --champagne: #c9ae86;
+  --bronze: #a58c6b;
+
+  /* type */
+  --serif: 'Cormorant Garamond', 'Times New Roman', serif;
+  --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-label: 0.68rem;
+  --fs-body: 0.98rem;
+  --fs-display-m: clamp(2rem, 4.4vw, 4.2rem);
+  --fs-display-l: clamp(2.6rem, 5.4vw, 5.6rem);
+  --fs-menu: clamp(1.9rem, 5.2vw, 4.6rem);
+  --ls-label: 0.28em;
+  --ls-display: 0.08em;
+
+  /* spacing */
+  --pad: clamp(20px, 3.2vw, 56px);
+  --space-1: 8px; --space-2: 16px; --space-3: 24px; --space-4: 40px; --space-5: 72px;
+
+  /* header */
+  --header-h: 92px;
+  --header-h-compact: 64px;
+
+  /* motion */
+  --dur-sm: 0.4s; --dur-md: 0.8s; --dur-lg: 1.4s; --dur-xl: 2.6s;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+@media (max-width: 820px) { :root { --header-h: 68px; --header-h-compact: 56px; } }

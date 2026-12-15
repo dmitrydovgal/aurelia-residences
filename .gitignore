@@ -1,0 +1,6 @@
+node_modules
+dist
+.claude
+# source materials, not needed to run the site (originals of the film clips and the client reference pack)
+presets
+Master Reference Pack
