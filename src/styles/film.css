@@ -10,6 +10,7 @@
 .film__layer.is-still { animation: still-drift 9s ease-out both; }
 .film__layer.is-still .film__video { visibility: hidden; }
 @keyframes still-drift { from { transform: scale(1); } to { transform: scale(1.06); } }
+.fireflies { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 50; pointer-events: none; }
 .film__shade {
   position: absolute; inset: 0; z-index: 100;
   background: linear-gradient(0deg, rgba(10, 8, 6, 0.66), transparent 44%), linear-gradient(180deg, rgba(10, 8, 6, 0.42), transparent 22%);
@@ -47,17 +48,17 @@
 
 /* ---- progress indicator: thin vertical line + four numerals ---- */
 .progress { position: absolute; z-index: 102; right: var(--pad); top: 50%; height: 190px; margin-top: -95px; width: 0; pointer-events: none; transition: opacity var(--dur-lg) var(--ease); }
-.progress__line { position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: rgba(233, 227, 216, 0.22); }
+.progress__line { position: absolute; right: 0; top: 0; bottom: 0; width: 1px; background: rgba(233, 227, 216, 0.5); box-shadow: 0 0 6px rgba(8, 6, 4, 0.6); }
 .progress__line i { position: absolute; inset: 0; background: var(--champagne); transform: scaleY(var(--p, 0)); transform-origin: top; }
-.progress__item { position: absolute; right: 0; top: calc(var(--at) * 100%); transform: translateY(-50%); pointer-events: auto; display: flex; align-items: center; gap: 14px; padding: 6px 18px 6px 12px; margin-right: -1px; color: rgba(233, 227, 216, 0.55); transition: color var(--dur-sm); }
-.progress__item::after { content: ''; position: absolute; right: -2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--ink); border: 1px solid rgba(233, 227, 216, 0.5); transition: background var(--dur-sm), border-color var(--dur-sm), transform var(--dur-md) var(--ease); }
+.progress__item { position: absolute; right: 0; top: calc(var(--at) * 100%); transform: translateY(-50%); pointer-events: auto; display: flex; align-items: center; gap: 14px; padding: 6px 18px 6px 12px; margin-right: -1px; color: rgba(244, 239, 230, 0.95); text-shadow: 0 0 10px rgba(8, 6, 4, 0.9), 0 1px 2px rgba(8, 6, 4, 0.8); transition: color var(--dur-sm); }
+.progress__item::after { content: ''; position: absolute; right: -2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--ink); border: 1px solid rgba(233, 227, 216, 0.9); transition: background var(--dur-sm), border-color var(--dur-sm), transform var(--dur-md) var(--ease); }
 .progress__n { font-family: var(--serif); font-size: 1rem; letter-spacing: 0.1em; }
-.progress__t { position: absolute; right: 40px; font-size: 0.56rem; letter-spacing: 0.3em; white-space: nowrap; opacity: 0; transform: translateX(8px); transition: opacity var(--dur-sm), transform var(--dur-md) var(--ease); }
+.progress__t { position: absolute; right: 68px; font-size: 0.6rem; font-weight: 600; color: var(--ivory); letter-spacing: 0.3em; white-space: nowrap; opacity: 0; transform: translateX(8px); transition: opacity var(--dur-sm), transform var(--dur-md) var(--ease); }
 .progress__item:hover, .progress__item.is-current { color: var(--ivory); }
 .progress__item.is-current::after { background: var(--champagne); border-color: var(--champagne); transform: scale(1.5); }
 .progress__item.is-current .progress__n { color: var(--champagne); }
 .progress__item.is-current .progress__t, .progress__item:hover .progress__t { opacity: 1; transform: none; }
-.progress__item.is-current .progress__t { color: var(--ivory-dim); }
+.progress__item.is-current .progress__t { color: var(--ivory); }
 .progress__item .progress__n { margin-right: 6px; }
 
 .film__gesture { position: absolute; inset: 0; z-index: 110; pointer-events: auto !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: rgba(10, 8, 6, 0.28); }
@@ -109,3 +110,15 @@
   .chtext--c .chtext__desc { margin-left: auto; font-size: 0.92rem; }
 }
 @media (max-width: 820px) { .sky__drift { width: 400%; } .sky__layer--0 { --speed: 130s; } .sky__layer--1 { --speed: 70s; } .sky__layer--2 { --speed: 38s; } }
+
+/* ---- closing chapter: the tower stands in the left third of the last frame, text and contacts sit on the right ---- */
+.chtext--r { right: calc(var(--pad) + 190px); top: 50%; transform: translateY(-50%); text-align: left; max-width: min(34rem, 44vw); }
+.chtext--r .chtext__title { font-size: clamp(2rem, 4.4vw, 4.4rem); }
+.chtext__contact { margin: 34px 0 0; padding-top: 22px; border-top: 1px solid var(--ivory-faint); display: flex; flex-direction: column; gap: 8px; font-size: 0.95rem; letter-spacing: 0.04em; color: var(--ivory-dim); text-shadow: 0 1px 18px rgba(8, 6, 4, 0.6); }
+.chtext__contact-lead { font-size: var(--fs-label); letter-spacing: 0.3em; text-transform: uppercase; color: var(--champagne); margin-bottom: 6px; }
+.chtext__contact a { pointer-events: auto; color: var(--ivory); border-bottom: 1px solid transparent; align-self: flex-start; transition: color 0.4s, border-color 0.4s; }
+.chtext__contact a:hover, .chtext__contact a:focus-visible { color: var(--champagne); border-color: var(--champagne); }
+.chtext--r::before { content: ''; opacity: var(--shade, 0); position: absolute; z-index: -1; pointer-events: none; top: -70vh; bottom: -70vh; right: calc(-1 * (var(--pad) + 190px)); width: 74vw;
+  background: linear-gradient(90deg, rgba(8, 6, 5, 0) 0%, rgba(8, 6, 5, 0.62) 38%, rgba(8, 6, 5, 0.86) 100%); }
+@media (max-width: 820px) { .chtext--r::before { top: -40vh; bottom: -12vh; left: calc(-1 * var(--pad)); right: calc(-1 * var(--pad)); width: auto; background: linear-gradient(180deg, rgba(8, 6, 5, 0), rgba(8, 6, 5, 0.8) 40%); } }
+@media (max-width: 820px) { .chtext--r { left: var(--pad); right: var(--pad); top: auto; bottom: calc(10vh + env(safe-area-inset-bottom)); transform: none; max-width: none; } }

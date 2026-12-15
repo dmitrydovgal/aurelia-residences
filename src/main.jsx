@@ -11,6 +11,8 @@ import './styles/header.css';
 import './styles/film.css';
 import './styles/selector.css';
 import './styles/explorer.css';
+import './styles/preloader.css';
+import './styles/plaque.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(<App />);

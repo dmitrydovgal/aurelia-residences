@@ -1,0 +1,58 @@
+/* ---- plaques: ornamental translucent medallions in the corners opposite the headline ---- */
+.plaque {
+  --pw: clamp(120px, 11.5vw, 164px);
+  position: absolute; z-index: 101; margin: 0; width: var(--pw); display: flex; flex-direction: column; align-items: center;
+  will-change: opacity, transform; pointer-events: none; opacity: var(--a, 0);
+  transform: translate3d(0, var(--ty, 18px), 0) scale(var(--sc, 0.94));
+}
+.plaque::before { /* a soft pool of shade keeps the caption legible on bright city */
+  content: ''; position: absolute; z-index: -1; inset: -26px -34px -18px; background: radial-gradient(closest-side, rgba(10, 8, 6, 0.5), transparent); }
+.plaque--tl { left: var(--pad); top: calc(var(--header-h) + 2vh); }
+.plaque--tr { right: calc(var(--pad) + 200px); top: calc(var(--header-h) + 2vh); }
+.plaque--bl { left: var(--pad); bottom: 7vh; }
+.plaque--br { right: calc(var(--pad) + 200px); bottom: 7vh; }
+.plaque__svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 24px rgba(8, 6, 4, 0.4)); }
+.plq-glass { fill: rgba(18, 16, 14, 0.4); stroke: none; }
+.plq-lines { fill: none; stroke: #dcc59c; stroke-width: 1.4; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px rgba(201, 174, 134, 0.45)); }
+.plq-lines * { vector-effect: non-scaling-stroke; }
+.plq-ring { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--e, 0)); }
+.plq-ring--thin { stroke-width: 1; opacity: 0.75; }
+.plq-dots { stroke-width: 1.8; stroke-dasharray: 0.5 5.5; stroke-linecap: round; opacity: 0.75; }
+.plq-wing { stroke-width: 1.1; opacity: 0.9; }
+.plq-fill { fill: #dcc59c; stroke: #dcc59c; stroke-width: 1; opacity: calc(var(--e, 0)); }
+.plaque__cap { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; max-width: 220px; text-shadow: 0 1px 4px rgba(8, 6, 4, 0.8), 0 0 18px rgba(8, 6, 4, 0.8); }
+.plaque__label { font-size: 0.54rem; font-weight: 500; letter-spacing: 0.3em; padding-left: 0.3em; color: var(--champagne); text-transform: uppercase; }
+.plaque__title { font-family: var(--serif); font-weight: 400; font-size: 1.12rem; letter-spacing: 0.04em; color: var(--ivory); }
+.plaque__text { font-size: 0.7rem; line-height: 1.5; color: var(--ivory-dim); max-width: 22ch; }
+@media (max-width: 820px) { .plaque { display: none; } }
+@media (max-height: 700px) { .plaque__text { display: none; } .plaque { width: clamp(96px, 10vw, 124px); } .plaque--tr, .plaque--br { right: calc(var(--pad) + 240px); } }
+
+/* ---- hover / focus: the plaque opens into a glass card with the full information ---- */
+.plaque { outline: none; }
+.plaque.is-live { pointer-events: auto; cursor: default; }
+.plaque__cap { position: relative; transition: transform 0.6s var(--ease); }
+.plaque__text { transition: opacity 0.4s var(--ease), max-height 0.6s var(--ease); max-height: 4em; }
+.plaque__more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.7s var(--ease), opacity 0.5s var(--ease) 0.05s; width: min(188px, 70vw); margin-top: 2px; }
+.plaque__more > span { overflow: hidden; font-size: 0.78rem; line-height: 1.65; color: var(--ivory); text-align: center; letter-spacing: 0.01em; }
+.plaque::after { /* the card behind the caption, fades in on open */
+  content: ''; position: absolute; z-index: -1; left: 50%; bottom: -34px; width: 290px; transform: translateX(-50%); top: 34%;
+  background: rgba(14, 12, 10, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(220, 197, 156, 0.35); opacity: 0; transition: opacity 0.5s var(--ease); }
+.plaque.is-live:hover, .plaque.is-live:focus-visible { z-index: 130; }
+/* plaques on the right open towards the screen centre so the card never covers the chapter navigation */
+.plaque--tr::after, .plaque--br::after { left: auto; right: -24px; transform: none; }
+.plaque--tl::after, .plaque--bl::after { left: 0; transform: none; } /* left plaques open towards the centre as well, never against the screen edge */
+.plaque--tr .plaque__svg, .plaque--br .plaque__svg { transition: transform 0.6s var(--ease); }
+/* ...and the picture + caption slide to the middle of that card */
+.plaque--tr.is-live:hover, .plaque--tr.is-live:focus-visible, .plaque--br.is-live:hover, .plaque--br.is-live:focus-visible { --sx: calc(var(--pw) / 2 - 121px); }
+.plaque--tl.is-live:hover, .plaque--tl.is-live:focus-visible, .plaque--bl.is-live:hover, .plaque--bl.is-live:focus-visible { --sx: calc(145px - var(--pw) / 2); }
+.plaque.is-live:hover .plaque__cap, .plaque.is-live:focus-visible .plaque__cap { transform: translateX(var(--sx, 0px)); }
+.plaque.is-live:hover::after, .plaque.is-live:focus-visible::after { opacity: 1; }
+.plaque.is-live:hover .plaque__more, .plaque.is-live:focus-visible .plaque__more { grid-template-rows: 1fr; opacity: 1; }
+.plaque.is-live:hover .plaque__text, .plaque.is-live:focus-visible .plaque__text { opacity: 0; max-height: 0; }
+.plaque.is-live:hover .plaque__cap, .plaque.is-live:focus-visible .plaque__cap { padding-bottom: 14px; }
+.plaque__svg { transition: transform 0.6s var(--ease); }
+.plaque.is-live:hover .plaque__svg, .plaque.is-live:focus-visible .plaque__svg { transform: translateX(var(--sx, 0px)) scale(1.06); }
+/* the lower corners open upwards-safe: the card grows downwards, so keep it inside the screen */
+.plaque--bl.is-live:hover, .plaque--br.is-live:hover { transform: translate3d(0, calc(var(--ty, 0px) - 40px), 0) scale(var(--sc, 1)); }
+@media (hover: none) { .plaque { pointer-events: none !important; } }

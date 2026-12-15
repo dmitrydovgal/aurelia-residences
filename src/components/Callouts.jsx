@@ -135,7 +135,7 @@ export default function Callouts({ viewer, apartment, ready, compact, active, on
           <div className="callout__in" ref={(el) => (inner.current[i] = el)} style={{ opacity: 0 }}>
             <span className="callout__label">{it.label}</span>
             <span className="callout__value">
-              {it.fmt.text}{it.fmt.placeholder && <sup title="Illustrative placeholder">*</sup>}
+              {it.fmt.text}
             </span>
           </div>
         </div>

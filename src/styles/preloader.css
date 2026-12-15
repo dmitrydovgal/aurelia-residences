@@ -1,0 +1,16 @@
+/* ---- preloader: logo + thin line + 000–100 % while the film downloads ---- */
+.preloader { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; background: var(--ink); color: var(--ivory);
+  transition: opacity 0.9s var(--ease), visibility 0s linear 0.9s; }
+.preloader.is-out { opacity: 0; visibility: hidden; pointer-events: none; }
+.preloader__inner { display: flex; flex-direction: column; align-items: center; gap: 34px; }
+.preloader__logo { display: flex; flex-direction: column; align-items: center; gap: 14px; line-height: 1; user-select: none; animation: pre-in 1.6s var(--ease) both; }
+.preloader__logo b { font-family: var(--serif); font-weight: 300; font-size: clamp(1.9rem, 4.6vw, 3.5rem); letter-spacing: 0.46em; padding-left: 0.46em; }
+.preloader__logo span { font-size: clamp(0.5rem, 0.9vw, 0.64rem); letter-spacing: 0.62em; padding-left: 0.62em; color: var(--champagne); text-transform: uppercase; font-weight: 500; }
+.preloader__bar { width: min(300px, 62vw); height: 1px; background: rgba(233, 227, 216, 0.16); overflow: hidden; animation: pre-in 1.6s var(--ease) 0.25s both; }
+.preloader__bar i { display: block; height: 100%; background: var(--champagne); transform: scaleX(var(--p, 0)); transform-origin: left; }
+.preloader__pct { font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0.3em; padding-left: 0.3em; color: var(--champagne); font-variant-numeric: tabular-nums lining-nums; animation: pre-in 1.6s var(--ease) 0.45s both; }
+.preloader__pct small { font-size: 0.62em; margin-left: 0.25em; color: var(--ivory-dim); }
+@keyframes pre-in { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .preloader, .preloader__logo, .preloader__bar, .preloader__pct { animation: none; transition-duration: 0.01s; }
+}

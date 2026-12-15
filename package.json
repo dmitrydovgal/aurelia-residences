@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:layouts": "node scripts/check-layouts.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",

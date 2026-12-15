@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { createMaterials, box, furniture } from './kit.js';
-import { LAYOUTS, WALL_HEIGHT as H } from './layouts.js';
+import { createMaterials, box as boxRaw, furniture } from './kit.js';
+const box = boxRaw;
+import { LAYOUTS, MODELS, WALL_HEIGHT as H } from './layouts.js';
 
 const DEG = Math.PI / 180;
 const grp = () => new THREE.Group();
@@ -25,16 +26,34 @@ export function buildProcedural(layoutId) {
     g.add(box(w, 0.3, d, M.plinth, cx, -0.34, cz), box(w + 0.02, 0.03, d + 0.02, M.cap, cx, -0.07, cz));
     return g;
   };
+  // a polygon (any outline: L-shapes, diagonal corners…) extruded up from y0 by `h`; its footprint grows by `grow` metres
+  const polyPiece = (pts, y0, h, mat, grow = 0, opts = {}) => {
+    const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cz = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+    const shape = new THREE.Shape(pts.map(([x, z]) => {
+      const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
+      return new THREE.Vector2(x + (dx / l) * grow, -(z + (dz / l) * grow));
+    }));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2); // the shape lies in x/-z; extrusion goes up
+    geo.translate(0, y0, 0);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = opts.cast !== false; m.receiveShadow = true;
+    return m;
+  };
   const slab = grp();
-  slab.add(slabPiece(-L.w / 2, -L.d / 2, L.w / 2, L.d / 2));
-  if (ter) slab.add(slabPiece(ter.rect[0], L.d / 2 - 0.14, ter.rect[2], ter.rect[3]));
+  if (L.outline) {
+    slab.add(polyPiece(L.outline, -0.34, 0.3, M.plinth, 0.14), polyPiece(L.outline, -0.07, 0.03, M.cap, 0.15));
+  } else slab.add(slabPiece(-L.w / 2, -L.d / 2, L.w / 2, L.d / 2));
+  const tz0 = ter ? ter.rect[1] : 0;
+  if (ter) slab.add(slabPiece(ter.rect[0], tz0 - 0.14, ter.rect[2], ter.rect[3]));
   L.floors.forEach((f) => {
+    if (f.poly) { slab.add(polyPiece(f.poly, -0.04, 0.04, M[f.mat], 0, { cast: false })); return; }
     const [x0, z0, x1, z1] = f.rect;
     slab.add(box(x1 - x0, f.raise ? 0.05 : 0.04, z1 - z0, M[f.mat], (x0 + x1) / 2, -0.04, (z0 + z1) / 2, { cast: false }));
   });
   if (ter) {
     const [x0, , x1, z1] = ter.rect;
-    slab.add(box(x1 - x0, 0.04, z1 - L.d / 2, M.deck, (x0 + x1) / 2, -0.04, (L.d / 2 + z1) / 2, { cast: false }));
+    slab.add(box(x1 - x0, 0.04, z1 - tz0, M.deck, (x0 + x1) / 2, -0.04, (tz0 + z1) / 2, { cast: false }));
   }
   add('slab', slab);
 
@@ -43,11 +62,12 @@ export function buildProcedural(layoutId) {
     const [ax, az] = wall.a, [bx, bz] = wall.b;
     const len = Math.hypot(bx - ax, bz - az);
     const ux = (bx - ax) / len, uz = (bz - az) / len;
-    const horiz = Math.abs(uz) < 1e-6;
+    const ang = -Math.atan2(uz, ux); // walls may run at any angle: every piece is built along +x and turned about its centre
     const t = wall.kind === 'ext' ? 0.18 : 0.1;
     const ex = wall.ex ?? (wall.kind === 'int' ? 0.05 : 0);
-    const dims = (l, h, th) => (horiz ? [l, h, th] : [th, h, l]);
+    const dims = (l, h, th) => [l, h, th];
     const at = (s) => [ax + ux * s, az + uz * s];
+    const box = (...a) => { const m = boxRaw(...a); m.rotation.y = ang; return m; };
 
     const cuts = [...(wall.doors || []).map((r) => ({ r, k: 'door' })), ...(wall.glass || []).map((r) => ({ r, k: 'glass' }))].sort((p, q) => p.r[0] - q.r[0]);
     const pieces = [];
@@ -100,7 +120,7 @@ export function buildProcedural(layoutId) {
       [[ax, az], [bx, bz]].forEach(([px, pz]) => g.add(box(0.06, 1.08, 0.06, M.metal, px, 0, pz)));
       add('terrace', g);
     };
-    bal(x0, z1, x1, z1); bal(x0, L.d / 2, x0, z1); bal(x1, L.d / 2, x1, z1);
+    bal(x0, z1, x1, z1); bal(x0, tz0, x0, z1); bal(x1, tz0, x1, z1);
 
     if (ter.pergola) {
       const [px0, pz0, px1, pz1] = ter.pergola, ph = 2.5;
@@ -113,7 +133,9 @@ export function buildProcedural(layoutId) {
   }
 
   /* ---- furniture ---- */
+  const glbItems = [];
   L.items.forEach(([type, x, z, rot = 0, opts]) => {
+    if (type === 'glb') { glbItems.push([x, z, rot, opts]); return; } // photo-real models arrive asynchronously (below)
     const g = furniture[type](M, opts);
     g.position.set(x, 0, z);
     g.rotation.y = rot * DEG;
@@ -121,5 +143,21 @@ export function buildProcedural(layoutId) {
     add('furniture', g);
   });
 
-  return { root, stages, glassMaterial: M.glass, disposable: root };
+  /** loads the GLB furniture of this layout and adds it to the furniture stage (call before the assembly animation) */
+  const loadModels = async () => {
+    if (!glbItems.length) return;
+    const [{ loadFurnitureModel }] = await Promise.all([import('./models.js')]);
+    const loaded = await Promise.all(glbItems.map(async ([x, z, rot, opts]) => {
+      try { return [await loadFurnitureModel({ ...MODELS[opts.model], ...opts }), x, z, rot]; } catch (e) { console.warn('model failed', opts.model, e); return null; }
+    }));
+    loaded.forEach((r) => {
+      if (!r) return;
+      const [g, x, z, rot] = r;
+      g.position.set(x, 0, z);
+      g.rotation.y = rot * DEG;
+      add('furniture', g);
+    });
+  };
+
+  return { root, stages, glassMaterial: M.glass, disposable: root, loadModels };
 }

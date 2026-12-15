@@ -12,10 +12,11 @@
 .header.is-compact .brand b { font-size: 1.1rem; }
 
 .menu-btn { display: flex; align-items: center; gap: 16px; padding: 12px 0 12px 12px; color: var(--ivory); }
-.menu-btn__label { font-size: 0.64rem; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ivory-dim); transition: color var(--dur-sm); }
+.menu-btn__label { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ivory); text-shadow: 0 0 14px rgba(8, 6, 4, 0.9), 0 1px 3px rgba(8, 6, 4, 0.8); transition: color var(--dur-sm); }
 .menu-btn:hover .menu-btn__label { color: var(--ivory); }
 .menu-btn__icon { display: flex; flex-direction: column; gap: 7px; width: 30px; align-items: flex-end; }
-.menu-btn__icon i { height: 1px; background: currentColor; width: 30px; transition: width var(--dur-md) var(--ease); }
+.menu-btn__icon { filter: drop-shadow(0 0 4px rgba(8, 6, 4, 0.85)); }
+.menu-btn__icon i { height: 1.5px; background: currentColor; width: 30px; transition: width var(--dur-md) var(--ease); }
 .menu-btn__icon i + i { width: 18px; }
 .menu-btn:hover .menu-btn__icon i + i { width: 30px; }
 .header.is-menu .menu-btn { visibility: hidden; }

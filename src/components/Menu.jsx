@@ -3,7 +3,8 @@ import { CHAPTERS, RESIDENCES_NAV, BRAND } from '../data/chapters.js';
 
 export default function Menu({ open, current, onClose, onNavigate }) {
   const closeBtn = useRef(null);
-  const items = [...CHAPTERS.map((c, i) => ({ key: i, index: c.index, title: c.title })), { key: 'residences', ...RESIDENCES_NAV }];
+  const ch = CHAPTERS.map((c, i) => ({ key: i, index: c.index, title: c.title, final: c.final }));
+  const items = [...ch.filter((c) => !c.final), { key: 'residences', ...RESIDENCES_NAV }, ...ch.filter((c) => c.final)]; // the selector sits between the last two chapters
 
   useEffect(() => {
     if (!open) return undefined;

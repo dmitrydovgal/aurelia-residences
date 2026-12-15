@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApartmentViewer } from '../viewer/ApartmentViewer.js';
-import ApartmentIcon from './ApartmentIcon.jsx';
 import Callouts, { buildItems } from './Callouts.jsx';
-import { STATUS_NOTE } from '../data/apartments.js';
 import { prefersReducedMotion } from '../util.js';
 
 function useCompact() {
@@ -87,7 +85,6 @@ export default function Explorer({ apartment, apartments, onSwitch, onBack }) {
         <div className="explorer__id" key={apartment.id}>
           <span className="explorer__id-n">{apartment.index}</span>
           <span className="explorer__id-name">{apartment.name}</span>
-          <ApartmentIcon id={apartment.id} size={24} className="explorer__id-icon" />
         </div>
         <div className="explorer__actions">
           <button className="link-btn" onClick={() => viewer?.resetCamera()} disabled={!ready}>Reset view</button>
@@ -100,7 +97,7 @@ export default function Explorer({ apartment, apartments, onSwitch, onBack }) {
           <h2>{apartment.name}</h2>
           <p className="fallback__sub">{apartment.subtitle}</p>
           <dl>
-            {items.map((it) => (<div key={it.id}><dt className="label">{it.label}</dt><dd>{it.fmt.text}{it.fmt.placeholder && <sup>*</sup>}</dd></div>))}
+            {items.map((it) => (<div key={it.id}><dt className="label">{it.label}</dt><dd>{it.fmt.text}</dd></div>))}
           </dl>
         </div>
       )}
@@ -113,7 +110,7 @@ export default function Explorer({ apartment, apartments, onSwitch, onBack }) {
               <li key={it.id} className={active === i ? 'is-active' : ''} onClick={() => setActive(active === i ? null : i)}>
                 <span className="panel__n">{it.n}</span>
                 <span className="panel__label">{it.label}</span>
-                <span className="panel__value">{it.fmt.text}{it.fmt.placeholder && <sup>*</sup>}</span>
+                <span className="panel__value">{it.fmt.text}</span>
               </li>
             ))}
           </ul>
@@ -129,7 +126,6 @@ export default function Explorer({ apartment, apartments, onSwitch, onBack }) {
           ))}
         </nav>
         {!compact && <p className={`hint label${hintGone || !ready ? ' is-gone' : ''}`}>Drag to rotate&ensp;·&ensp;Scroll to zoom</p>}
-        <p className="note">{STATUS_NOTE}</p>
       </footer>
 
       {/* screen-reader equivalent of the annotations */}

@@ -139,6 +139,7 @@ export class ApartmentViewer {
       built = await loadGlbModel(spec.url);
     } else {
       built = buildProcedural(spec.layout);
+      await built.loadModels?.();
     }
     if (this.disposed) return;
     this.model = built;

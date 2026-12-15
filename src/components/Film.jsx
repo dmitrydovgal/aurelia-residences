@@ -1,29 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { CHAPTERS, FILM } from '../data/chapters.js';
+import { CHAPTERS, FILM, CONTACT } from '../data/chapters.js';
+import Plaque from './Plaque.jsx';
+import Fireflies from './Fireflies.jsx';
 import { isCompact, prefersReducedMotion } from '../util.js';
 import { cloudTexture } from './clouds.js';
 
 /*
  * SCROLL MODEL — the page scroll position is the playhead of ONE continuous video (no cuts, layers or dissolves).
  *
- *  chapter i owns a scroll section of height H_i starting at T_i and the matching frame range of the film;
- *  playhead = piecewise-linear map  scroll → frame, so every chapter starts exactly on its first frame.
- *  text i   : each line fades/slides in then out as a function of the scroll position
- *  veil     : the last room darkens over [T_3 + 0.6·H_3, end of page]; at ~1 the residence selector fades in on top.
+ *  The scroll track is a list of BLOCKS (see FILM.blocks). A chapter block owns the text of its chapter and the matching
+ *  frame range of the film; playhead = piecewise-linear map scroll → frame, so every chapter starts exactly on its first frame.
+ *  text i   : each line fades/slides in then out as a function of the scroll position (the last chapter's text stays)
+ *  plaques  : ornamental medallions fade in/out in the corners opposite the headline, also as a function of scroll
+ *  hold     : the film freezes on the crown frame; the veil darkens and the residence selector shows (onZone); scrolling on
+ *             lifts the veil and the film flies on, into the night
  * The Film is never unmounted, so scrolling back up reverses everything exactly.
  */
-const LAST_FILM = 0.8;      // last chapter: film ends at this share of its section, then the room keeps darkening
-const VEIL_FROM = 0.6;      // × H after T_last
+const LAST_FILM = 0.8;      // last chapter: film ends at this share of its section, then holds the final frame
 const VEIL_MAX = 0.94;
 export const chapterAnchor = (i) => `chapter-${i}`;
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
-const LAST = CHAPTERS.length - 1;
+const BLOCKS = FILM.blocks;
+const NB = BLOCKS.length;
+const FINAL = CHAPTERS.length - 1;                                      // the last text chapter (night, contacts)
+const BLOCK_OF = CHAPTERS.map((_, i) => BLOCKS.findIndex((b) => b.chapter === i));
+const HOLD = BLOCKS.findIndex((b) => b.hold);                           // the selector block
 const AUTO_RATE = 1;        // playback speed of the film during the opening drift (1 = every one of the 24 frames/s, the smoothest the video can be)
 const AUTO_LIMIT = 0.5;     // x H of the first chapter: it carries the visitor into the clouds, never through the whole site
-const FRAME_AT = FILM.frames.reduce((a, n) => (a.push(a[a.length - 1] + n), a), [0]); // chapter start frames + total
+const FRAME_AT = BLOCKS.reduce((a, b) => (a.push(a[a.length - 1] + (b.frames || 0)), a), [0]); // block start frames + total
 
 const snap = () => window.dispatchEvent(new Event('film:snap'));
 const unlock = () => document.documentElement.classList.remove('is-locked');
@@ -32,19 +39,13 @@ const motionBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
 
 /** helpers used by the menu / selector */
 export function jumpToChapter(i) { unlock(); window.scrollTo(0, sec(i).offsetTop); snap(); }
-export function backToInterior() {
-  unlock();
-  const el = sec(LAST);
-  window.scrollTo({ top: el.offsetTop + el.offsetHeight * (VEIL_FROM - 0.05), behavior: motionBehavior() });
-}
 export function flyToResidences() {
   unlock();
-  const el = sec(LAST);
-  window.scrollTo(0, el.offsetTop + el.offsetHeight * (VEIL_FROM - 0.1)); snap();
-  requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: motionBehavior() }));
+  const el = document.getElementById(BLOCKS[HOLD].id);
+  window.scrollTo(0, el.offsetTop + el.offsetHeight * 0.5); snap();
 }
 
-export default function Film({ onEnd }) {
+export default function Film({ src, onZone }) {
   const reduced = prefersReducedMotion();
   const [idx, setIdx] = useState(0);
   const [still, setStill] = useState(false);
@@ -56,7 +57,8 @@ export default function Film({ onEnd }) {
   const lineFill = useRef(null);
   const cueTop = useRef(null);
   const cueEnd = useRef(null);
-  const endRef = useRef(onEnd); endRef.current = onEnd;
+  const zoneRef = useRef(onZone); zoneRef.current = onZone;
+  const plaqueEls = useRef([]);
 
   const S = useRef({
     ys: 0, auto: 0, quiet: 0, t: 0, intro: 0, ended: false, idx: 0, lastT: -1, ready: false, T: [], Hs: [],
@@ -64,17 +66,21 @@ export default function Film({ onEnd }) {
 
   useEffect(() => {
     const measure = () => {
-      S.T = secs.current.slice(0, CHAPTERS.length).map((e) => e.offsetTop);
-      S.Hs = secs.current.slice(0, CHAPTERS.length).map((e) => e.offsetHeight);
+      S.T = secs.current.slice(0, NB).map((e) => e.offsetTop);
+      S.Hs = secs.current.slice(0, NB).map((e) => e.offsetHeight);
       S.quiet = 0;
     };
     /** scroll → time in the film (seconds) */
     const timeAt = (y) => {
       let i = 0;
-      for (let k = 0; k <= LAST; k++) if (y >= S.T[k]) i = k;
-      const span = S.Hs[i] * (i === LAST ? LAST_FILM : 1);
-      const p = clamp01((y - S.T[i]) / span);
-      const frame = FRAME_AT[i] + p * (FRAME_AT[i + 1] - FRAME_AT[i] - 1);
+      for (let k = 0; k < NB; k++) if (y >= S.T[k]) i = k;
+      const blk = BLOCKS[i];
+      let frame;
+      if (blk.hold) frame = FRAME_AT[i] - 1;                      // frozen on the last frame of the chapter before
+      else {
+        const span = S.Hs[i] * (blk.chapter === FINAL ? LAST_FILM : 1);
+        frame = FRAME_AT[i] + clamp01((y - S.T[i]) / span) * (blk.frames - 1);
+      }
       return (frame + 0.5) / FILM.fps;
     };
     const seek = (force) => {
@@ -87,7 +93,7 @@ export default function Film({ onEnd }) {
     S.timeAt = timeAt;
     S.onVideoReady = () => { S.ready = true; seek(true); };
     const v0 = vid.current;
-    v0.src = FILM.src[isCompact() ? 'mobile' : 'desktop']; v0.load();
+    v0.src = src; v0.load(); // src: the film already downloaded by the preloader (blob URL)
 
     // drifting cloud layers (hero): textures are generated once, the motion is pure CSS
     const sky = root.current.querySelector('.sky');
@@ -102,19 +108,37 @@ export default function Film({ onEnd }) {
     const textFrame = (i) => {
       const art = texts.current[i];
       if (!art) return;
-      const T = S.T[i], H = S.Hs[i], y = S.ys;
+      const b = BLOCK_OF[i], T = S.T[b], H = S.Hs[b], y = S.ys;
       for (let k = 0; k < art.children.length; k++) {
         const el = art.children[k];
         const d = k * 0.035 * H;
         const e = i === 0 ? 1 : smooth((y - (T + 0.02 * H + d)) / (0.2 * H));
-        const xStart = (i === 0 ? 0.2 : i === LAST ? 0.46 : 0.66) * H + d * 0.5;
-        const x = smooth((y - (T + xStart)) / ((i === 0 ? 0.2 : 0.2) * H));
+        const xStart = (i === 0 ? 0.2 : 0.66) * H + d * 0.5;
+        const x = i === FINAL ? 0 : smooth((y - (T + xStart)) / (0.2 * H)); // the closing text stays
         const a = e * (1 - x) * (i === 0 ? S.intro : 1);
         const ty = (1 - e) * 36 - x * (i === 0 ? 44 : 28) + (i === 0 ? (1 - S.intro) * 24 : 0);
         el.style.opacity = a.toFixed(3);
         el.style.transform = `translate3d(0,${ty.toFixed(1)}px,0)`;
-        if (k === 0) el.style.setProperty('--e', a.toFixed(3));
+        if (k === 0) { el.style.setProperty('--e', a.toFixed(3)); if (i === FINAL) art.style.setProperty('--shade', a.toFixed(3)); }
       }
+    };
+
+    // plaques: fade/slide in, hold, fade/slide out as a function of the chapter's scroll progress; the ring draws itself (--e)
+    const plaqueFrame = (i) => {
+      const list = plaqueEls.current[i];
+      if (!list) return;
+      const b = BLOCK_OF[i], p = (S.ys - S.T[b]) / S.Hs[b];
+      CHAPTERS[i].plaques.forEach((pl, j) => {
+        const el = list[j];
+        if (!el) return;
+        const [a0, a1, b0, b1] = pl.at;
+        const e = smooth((p - a0) / (a1 - a0)), x = smooth((p - b0) / (b1 - b0));
+        el.style.setProperty('--a', (e * (1 - x)).toFixed(3));
+        el.classList.toggle('is-live', e * (1 - x) > 0.6); // only a visible plaque can be hovered
+        el.style.setProperty('--e', (e * (1 - x * 0.6)).toFixed(3));
+        el.style.setProperty('--ty', ((1 - e) * 22 - x * 14).toFixed(1) + 'px');
+        el.style.setProperty('--sc', (0.94 + 0.06 * e - 0.03 * x).toFixed(3));
+      });
     };
 
     gsap.to(S, { intro: 1, duration: reduced ? 0 : 1.8, delay: reduced ? 0 : 0.5, ease: 'power2.out' });
@@ -136,23 +160,26 @@ export default function Film({ onEnd }) {
       seek(false);
       const fly = clamp01(ys / (0.62 * Hs[0]));
       if (S.fly !== fly) { S.fly = fly; root.current.style.setProperty('--fly', fly.toFixed(4)); sky.classList.toggle('is-gone', fly >= 1); }
-      for (let i = 0; i <= LAST; i++) textFrame(i);
+      for (let i = 0; i <= FINAL; i++) { textFrame(i); plaqueFrame(i); }
 
       // chapter indicator
       let ci = 0;
-      for (let i = 0; i <= LAST; i++) if (ys >= T[i] - 0.2 * Hs[i]) ci = i;
+      for (let i = 0; i <= FINAL; i++) if (ys >= T[BLOCK_OF[i]] - 0.2 * Hs[BLOCK_OF[i]]) ci = i;
       if (ci !== S.idx) { S.idx = ci; setIdx(ci); }
-      lineFill.current?.style.setProperty('--p', clamp01(ys / T[LAST]).toFixed(4));
+      lineFill.current?.style.setProperty('--p', clamp01(ys / T[BLOCK_OF[FINAL]]).toFixed(4));
 
       // closing veil
-      const H = Hs[LAST];
-      const veil = smooth((ys - (T[LAST] + VEIL_FROM * H)) / ((1 - VEIL_FROM) * H));
+      // closing veil around the hold block: it starts darkening while the camera is still rising, stays dark while the
+      // residence selector is on screen, and lifts again as the film flies on into the night
+      const h = HOLD, up0 = T[h] - 0.3 * Hs[h - 1], up1 = T[h] + 0.3 * Hs[h], dn0 = T[h] + 0.7 * Hs[h], dn1 = T[h] + Hs[h] + 0.25 * Hs[h + 1];
+      const veil = smooth((ys - up0) / (up1 - up0)) * (1 - smooth((ys - dn0) / (dn1 - dn0)));
       root.current.style.setProperty('--veil', (veil * VEIL_MAX).toFixed(3));
       root.current.style.setProperty('--ui', clamp01(1 - veil * 2).toFixed(3));
       cueTop.current.classList.toggle('is-on', ys < 40);
-      cueEnd.current.classList.toggle('is-on', ys > T[LAST] + 0.1 * H && veil < 0.05);
-      if (veil > 0.985 && !S.ended) { S.ended = true; endRef.current?.(); }
-      else if (veil < 0.9) S.ended = false;
+      const sb = BLOCK_OF[FINAL - 1];
+      cueEnd.current.classList.toggle('is-on', ys > T[sb] + 0.45 * Hs[sb] && ys < T[h] && veil < 0.05);
+      const sel = veil > (S.sel ? 0.8 : 0.9);
+      if (sel !== S.sel) { S.sel = sel; zoneRef.current?.(sel); }
     };
     raf = requestAnimationFrame(loop);
 
@@ -184,7 +211,7 @@ export default function Film({ onEnd }) {
     const v = vid.current;
     let raf = 0, last = 0, on = true;
     const H0 = () => secs.current[0]?.offsetHeight || 1;
-    const fps = FILM.fps, n0 = FILM.frames[0] - 1;
+    const fps = FILM.fps, n0 = BLOCKS[0].frames - 1;
     const yFromTime = (t) => clamp01((t * fps - 0.5) / n0) * H0();
     const pxPerSec = () => AUTO_RATE * (fps / n0) * H0(); // scroll-equivalent speed of the slow-motion playback
     const handOver = () => {
@@ -228,7 +255,7 @@ export default function Film({ onEnd }) {
     return handOver;
   }, []);
 
-  const jump = (i) => window.scrollTo({ top: secs.current[i].offsetTop, behavior: motionBehavior() });
+  const jump = (i) => window.scrollTo({ top: secs.current[BLOCK_OF[i]].offsetTop, behavior: motionBehavior() });
   const compact = isCompact();
 
   return (
@@ -242,6 +269,7 @@ export default function Film({ onEnd }) {
         <div className="sky" aria-hidden="true">
           {[0, 1, 2].map((i) => (<div key={i} className={'sky__layer sky__layer--' + i}><div className="sky__drift" /></div>))}
         </div>
+        <Fireflies />
         <div className="film__shade" aria-hidden="true" />
 
         <div className="chapters">
@@ -250,17 +278,28 @@ export default function Film({ onEnd }) {
               <p className="chtext__eyebrow"><span className="chtext__n">{c.index}</span><i /><span>{c.title}</span></p>
               <h2 className="chtext__title">{c.headline.split("\n").map((l, k) => (k ? [<br key="b" />, l] : l))}</h2>
               <p className="chtext__desc">{c.description}</p>
+              {c.final && (
+                <p className="chtext__contact">
+                  <span className="chtext__contact-lead">{CONTACT.lead}</span>
+                  <a href={`tel:${CONTACT.phone.replace(/[^+\d]/g, '')}`}>{CONTACT.phone}</a>
+                  <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+                  <span>{CONTACT.address}</span>
+                </p>
+              )}
             </article>
           ))}
+          {CHAPTERS.map((c, i) => c.plaques.map((p, j) => (
+            <Plaque key={`${c.id}-${j}`} ref={(el) => { (plaqueEls.current[i] ||= [])[j] = el; }} {...p} />
+          )))}
         </div>
 
         <div className="cue cue--top label is-on" ref={cueTop} aria-hidden="true"><span>{CHAPTERS[0].cue}</span><i /></div>
-        <div className="cue cue--end label" ref={cueEnd} aria-hidden="true"><span>{CHAPTERS[LAST].cue}</span><i /></div>
+        <div className="cue cue--end label" ref={cueEnd} aria-hidden="true"><span>{CHAPTERS[FINAL - 1].cue}</span><i /></div>
 
         <nav className="progress" aria-label="Chapters">
           <div className="progress__line" ref={lineFill}><i /></div>
           {CHAPTERS.map((c, i) => (
-            <button key={c.id} className={`progress__item${i === idx ? ' is-current' : ''}`} style={{ '--at': i / LAST }}
+            <button key={c.id} className={`progress__item${i === idx ? ' is-current' : ''}`} style={{ '--at': i / FINAL }}
               onClick={() => jump(i)} aria-label={`Chapter ${c.index}: ${c.title}`} aria-current={i === idx ? 'true' : undefined}>
               <span className="progress__n">{c.index}</span>
               <span className="progress__t">{c.title}</span>
@@ -271,8 +310,8 @@ export default function Film({ onEnd }) {
       </section>
 
       <div className="track">
-        {CHAPTERS.map((c, i) => (
-          <div key={c.id} id={chapterAnchor(i)} ref={(el) => (secs.current[i] = el)} className="track__sec" style={{ '--h': FILM.sections[i] }} />
+        {BLOCKS.map((b, k) => (
+          <div key={k} id={b.hold ? b.id : chapterAnchor(b.chapter)} ref={(el) => (secs.current[k] = el)} className="track__sec" style={{ '--h': b.vh }} />
         ))}
         <div className="track__sec track__sec--end" />
       </div>
