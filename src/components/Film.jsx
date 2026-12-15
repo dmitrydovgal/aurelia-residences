@@ -21,6 +21,9 @@ export const chapterAnchor = (i) => `chapter-${i}`;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (x) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
 const LAST = CHAPTERS.length - 1;
+const AUTO_DELAY = 3000;    // ms after load before the page starts drifting on its own
+const AUTO_SPEED = 11;      // px per second: slow enough to feel alive, not like a slideshow
+const AUTO_LIMIT = 0.3;     // x H of the first chapter: it only carries the visitor into the clouds, never through the whole site
 const FRAME_AT = FILM.frames.reduce((a, n) => (a.push(a[a.length - 1] + n), a), [0]); // chapter start frames + total
 
 const snap = () => window.dispatchEvent(new Event('film:snap'));
@@ -169,6 +172,32 @@ export default function Film({ onEnd }) {
       v0.removeAttribute('src'); v0.load();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // "Living site": a very slow automatic drift right after load. The very first thing the visitor does
+  // (wheel, touch, key, scrollbar drag, any scroll we did not make) hands the scroll over to them for good.
+  useEffect(() => {
+    if (prefersReducedMotion() || window.scrollY > 4) return undefined;
+    let raf = 0, timer = 0, pos = window.scrollY, last = 0, on = true;
+    const stop = () => {
+      if (!on) return;
+      on = false; cancelAnimationFrame(raf); clearTimeout(timer);
+      ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => window.removeEventListener(e, stop));
+    };
+    const step = (now) => {
+      if (!on) return;
+      const dt = Math.min(0.5, (now - last) / 1000 || 0); last = now;
+      const limit = (secs.current[0]?.offsetHeight || 0) * AUTO_LIMIT;
+      if (document.hidden || document.documentElement.classList.contains('is-locked')) { raf = requestAnimationFrame(step); return; }
+      if (Math.abs(window.scrollY - Math.round(pos)) > 3) { stop(); return; } // someone else moved the page
+      pos += AUTO_SPEED * dt;
+      if (pos >= limit) { stop(); return; }
+      window.scrollTo(0, Math.round(pos));
+      raf = requestAnimationFrame(step);
+    };
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    timer = setTimeout(() => { last = performance.now(); raf = requestAnimationFrame(step); }, AUTO_DELAY);
+    return stop;
   }, []);
 
   const jump = (i) => window.scrollTo({ top: secs.current[i].offsetTop, behavior: motionBehavior() });
