@@ -4,7 +4,6 @@ import { CHAPTERS, FILM, CONTACT } from '../data/chapters.js';
 import Plaque from './Plaque.jsx';
 import Fireflies from './Fireflies.jsx';
 import { isCompact, prefersReducedMotion } from '../util.js';
-import { cloudTexture } from './clouds.js';
 
 /*
  * SCROLL MODEL — the page scroll position is the playhead of ONE continuous video (no cuts, layers or dissolves).
@@ -95,13 +94,7 @@ export default function Film({ src, onZone }) {
     const v0 = vid.current;
     v0.src = src; v0.load(); // src: the film already downloaded by the preloader (blob URL)
 
-    // drifting cloud layers (hero): textures are generated once, the motion is pure CSS
-    const sky = root.current.querySelector('.sky');
-    [
-      { seed: 11, scale: 3, cover: 0.7, tint: [255, 238, 228], shade: [205, 172, 176] },
-      { seed: 29, scale: 4, cover: 0.72, tint: [255, 244, 236], shade: [214, 182, 184] },
-      { seed: 53, scale: 2, cover: 0.74, tint: [255, 236, 224], shade: [188, 158, 166] },
-    ].forEach((o, i) => sky.style.setProperty('--cloud-' + i, 'url(' + cloudTexture(o) + ')'));
+    const sky = root.current.querySelector('.sky'); // hero shade pool behind the headline
 
     measure();
     // text lines: fade/slide in, hold, fade/slide out — all as a function of scroll
@@ -255,6 +248,57 @@ export default function Film({ src, onZone }) {
     return handOver;
   }, []);
 
+  // Cursor parallax: the pointer (−1…1) is followed by a critically damped spring and written straight into each layer's
+  // `translate` (no CSS variables on the root → no style recalculation of the whole tree, each layer lives on the GPU).
+  // Depth = px at the screen edge. Only for a real mouse and without reduced motion; it idles once the values settle.
+  useEffect(() => {
+    if (prefersReducedMotion() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
+    const el = root.current;
+    const q = (sel) => Array.from(el.querySelectorAll(sel));
+    const L = [
+      ...q('.film__layer').map((e) => [e, -14, -9, true]), // the film: one transform (translate3d + scale) so the video is moved with sub-pixel precision
+      ...q('.fireflies').map((e) => [e, -26, -16]),
+      ...q('.chtext').map((e) => [e, 9, 6]),
+      ...q('.plaque').map((e) => [e, 16, 11]),
+    ];
+    const SMOOTH = 0.16; // seconds to catch up with the cursor: smaller = snappier, larger = floatier
+    const P = { tx: 0, ty: 0, x: 0, y: 0, vx: 0, vy: 0, raf: 0, last: 0 };
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - P.last) / 1000 || 0.016); P.last = now;
+      // critically damped spring (SmoothDamp): position AND velocity are continuous, so starts and stops are soft, with no overshoot
+      const w = 2 / SMOOTH, wd = w * dt, ex = 1 / (1 + wd + 0.48 * wd * wd + 0.235 * wd * wd * wd);
+      for (const ax of ['x', 'y']) {
+        const t = ax === 'x' ? P.tx : P.ty, v = 'v' + ax;
+        const ch = P[ax] - t, tmp = (P[v] + w * ch) * dt;
+        P[v] = (P[v] - w * tmp) * ex;
+        P[ax] = t + (ch + tmp) * ex;
+      }
+      const done = Math.abs(P.tx - P.x) < 0.0004 && Math.abs(P.ty - P.y) < 0.0004 && Math.abs(P.vx) + Math.abs(P.vy) < 0.002;
+      if (done) { P.x = P.tx; P.y = P.ty; P.vx = P.vy = 0; P.raf = 0; } else P.raf = requestAnimationFrame(tick);
+      for (const [e, dx, dy, tf] of L) {
+        const x = (P.x * dx).toFixed(3), y = (P.y * dy).toFixed(3);
+        if (tf) e.style.transform = `translate3d(${x}px,${y}px,0) scale(1.05)`; else e.style.translate = `${x}px ${y}px`;
+      }
+    };
+    const kick = () => { if (!P.raf) { P.last = performance.now(); P.raf = requestAnimationFrame(tick); } };
+    const onMove = (e) => {
+      P.tx = (e.clientX / window.innerWidth) * 2 - 1;
+      P.ty = (e.clientY / window.innerHeight) * 2 - 1;
+      kick();
+    };
+    const onLeave = () => { P.tx = 0; P.ty = 0; kick(); };
+    el.classList.add('has-parallax');
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.documentElement.addEventListener('mouseleave', onLeave);
+    return () => {
+      cancelAnimationFrame(P.raf);
+      window.removeEventListener('pointermove', onMove);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+      el.classList.remove('has-parallax');
+      L.forEach(([e]) => { e.style.translate = ''; e.style.transform = ''; });
+    };
+  }, []);
+
   const jump = (i) => window.scrollTo({ top: secs.current[BLOCK_OF[i]].offsetTop, behavior: motionBehavior() });
   const compact = isCompact();
 
@@ -266,9 +310,7 @@ export default function Film({ src, onZone }) {
           <video ref={vid} className="film__video" poster={CHAPTERS[0].poster} muted playsInline preload="auto"
             disablePictureInPicture aria-hidden="true" tabIndex={-1} onError={() => setStill(true)} onLoadedData={() => S.onVideoReady?.()} />
         </div>
-        <div className="sky" aria-hidden="true">
-          {[0, 1, 2].map((i) => (<div key={i} className={'sky__layer sky__layer--' + i}><div className="sky__drift" /></div>))}
-        </div>
+        <div className="sky" aria-hidden="true" />
         <Fireflies />
         <div className="film__shade" aria-hidden="true" />
 
